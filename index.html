@@ -37,9 +37,12 @@ summary::-webkit-details-marker{display:none}
 .c span,.e span{color:var(--mut);font-size:14px}
 .e{text-align:right}.e b{display:block;font-size:17px;font-weight:700;line-height:1.3;white-space:nowrap}
 .d{padding:0 0 22px 58px;display:grid;gap:12px}
+.g{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch}
+.g:empty{display:none}
+.g img{flex:0 0 auto;width:min(86%,340px);height:230px;object-fit:cover;scroll-snap-align:start;border-radius:6px;background:var(--line)}
 .d .m{color:var(--mut);font-size:15px}
 .o{color:var(--red)}
-.d div{display:flex;flex-wrap:wrap;gap:0 22px;align-items:center}
+.d .a{display:flex;flex-wrap:wrap;gap:0 22px;align-items:center}
 .d a{font-weight:600;min-height:44px;display:inline-flex;align-items:center;text-underline-offset:4px}
 @media(max-width:480px){.d{padding-left:0}}
 .more{margin-top:36px}.more details{border-bottom:0}
@@ -85,10 +88,14 @@ const vista=()=>[...D.pisos].sort((x,y)=>ord==="nota"?y.n.t-x.n.t||x.precio-y.pr
 function lista(){
   const op=new Set([...document.querySelectorAll("#list details[open]")].map(x=>x.id));
   $("list").innerHTML=vista().map(p=>`<details id="p-${esc(p.id)}"${op.has("p-"+p.id)?" open":""}><summary><span class="n" title="Nota sobre 10">${es(p.n.t)}</span><span class="c"><b>${esc(p.calle)}</b><span>${esc(p.barrio)} · ${esc(p.m2)} m² · ${esc(p.mueblesTxt)}${p.m30?"":" · fuera de la M-30"}</span></span><span class="e"><b>${eur(p.precio/3)}</b><span>${eur(p.precio)} total</span></span></summary>
-  <div class="d"><p>${esc(p.pro)}</p><p class="o">${esc(p.contra)}</p><p class="m">${esc(p.planta)} · a ${es(p.km)} km de Sol · ${esc(p.fianza)}${p.entrada?" · "+esc(p.entrada):""}</p><p class="m">Nota: precio ${es(p.n.a)} + cercanía ${es(p.n.b)} + tamaño ${es(p.n.c)} + estado ${es(p.n.d)}</p>
-  <div><a href="${esc(url(p.url))}" target="_blank" rel="noopener">Ver anuncio y fotos</a><button data-c="${esc(p.id)}">Copiar</button></div></div></details>`).join("");
+  <div class="d"><div class="g" tabindex="0" aria-label="Fotos"></div><p>${esc(p.pro)}</p><p class="o">${esc(p.contra)}</p><p class="m">${esc(p.planta)} · a ${es(p.km)} km de Sol · ${esc(p.fianza)}${p.entrada?" · "+esc(p.entrada):""}</p><p class="m">Nota: precio ${es(p.n.a)} + cercanía ${es(p.n.b)} + tamaño ${es(p.n.c)} + estado ${es(p.n.d)}</p>
+  <div class="a"><a href="${esc(url(p.url))}" target="_blank" rel="noopener">Ver anuncio</a><button data-c="${esc(p.id)}">Copiar</button></div></div></details>`).join("");
+  document.querySelectorAll("#list details[open]").forEach(fotos);
   document.querySelectorAll("[data-o]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.o===ord));
 }
+const fotos=d=>{const g=d.querySelector(".g"),p=D.pisos.find(p=>"p-"+p.id===d.id);if(!g||!p||g.childElementCount)return;
+  (p.fotos||[]).filter(u=>/^https:\/\//.test(u)).forEach((u,i)=>{const m=new Image();m.referrerPolicy="no-referrer";m.loading=i<2?"eager":"lazy";m.alt=`Foto ${i+1} de ${p.calle}`;m.onerror=()=>m.remove();m.src=u;g.append(m)})};
+document.addEventListener("toggle",e=>{if(e.target.open&&e.target.id.startsWith("p-"))fotos(e.target)},true);
 document.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;
   if(b.dataset.o){ord=b.dataset.o;try{localStorage.setItem("piso-orden",ord)}catch(x){}lista()}
   else if(b.dataset.c){const p=D.pisos.find(p=>p.id===b.dataset.c);if(p)copy(linea(p))}

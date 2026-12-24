@@ -36,6 +36,8 @@ summary::-webkit-details-marker{display:none}
 .c b{display:block;font-weight:600;font-size:17px;line-height:1.3}
 .c span,.e span{color:var(--mut);font-size:14px}
 .c em{font:600 13px Figtree,sans-serif;color:var(--red);margin-left:6px}
+.c .k{display:block;margin-top:3px}.k::before{content:"";display:inline-block;width:8px;height:8px;border:1.5px solid currentColor;border-radius:50%;margin-right:7px}
+.k.si{color:var(--ink);font-weight:600}.k.si::before{background:currentColor}.k.no::before{border-style:dotted}
 .e{text-align:right}.e b{display:block;font-size:17px;font-weight:700;line-height:1.3;white-space:nowrap}
 .d{padding:0 0 22px 58px;display:grid;gap:12px}
 .g{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch}
@@ -55,10 +57,12 @@ summary::-webkit-details-marker{display:none}
 </style>
 <h1>Piso en Madrid</h1>
 <p class="sub" id="sub">Cargando…</p>
+<p class="sub" id="con"></p>
 <div class="bar">
   <button id="o-nota" data-o="nota" aria-pressed="true">Mejor nota</button>
   <button id="o-precio" data-o="precio" aria-pressed="false">Más barato</button>
   <button id="o-km" data-o="km" aria-pressed="false">Más cerca</button>
+  <button id="o-con" data-o="con" aria-pressed="false">Respuestas</button>
   <button id="copyAll">Copiar lista</button>
 </div>
 <main id="list"></main>
@@ -79,17 +83,20 @@ summary::-webkit-details-marker{display:none}
 const $=i=>document.getElementById(i),esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const r1=n=>Math.round(n*10)/10,cl=(n,a,b)=>Math.min(b,Math.max(a,n)),es=n=>n.toLocaleString("es-ES",{minimumFractionDigits:1,maximumFractionDigits:1}),eur=n=>Math.round(n).toLocaleString("es-ES",{useGrouping:"always"})+" €";
 let D={pisos:[],fuera:[]},ord="nota";
-try{const s=localStorage.getItem("piso-orden");if(["nota","precio","km"].includes(s))ord=s}catch(e){}
+try{const s=localStorage.getItem("piso-orden");if(["nota","precio","km","con"].includes(s))ord=s}catch(e){}
 const nota=p=>{const a=r1(cl(4-(p.precio-1000)*.004,0,4)),b=r1(cl(cl(3*(1-(p.km-.5)/4.5),0,3)-(p.m30?0:.5),0,3)),c=r1(cl((p.m2-40)/60*1.5,0,1.5)),d=r1(cl(p.estado,0,1.5));return {a,b,c,d,t:r1(a+b+c+d)}};
 const url=u=>/^https:\/\//.test(u)?u:"#";
 const toast=t=>{$("toast").textContent=t;$("toast").classList.add("on");setTimeout(()=>$("toast").classList.remove("on"),2200)};
 const copy=async t=>{try{await navigator.clipboard.writeText(t);toast("Copiado")}catch(e){toast("No se ha podido copiar")}};
-const linea=p=>`${p.calle} (${p.barrio})\n${eur(p.precio)}/mes, ${eur(p.precio/3)} cada uno · ${p.m2} m² · ${p.mueblesTxt} · nota ${es(p.n.t)}\n${p.url}`;
-const vista=()=>[...D.pisos].sort((x,y)=>ord==="nota"?y.n.t-x.n.t||x.precio-y.precio:x[ord]-y[ord]);
+const CON={responde:["Ha contestado","si"],escrito:["Escrito, sin respuesta",""],falta:["Sin escribir","no"]};
+const ec=p=>CON[p.contacto?.estado]?p.contacto.estado:"falta",dia=f=>f?new Date(f+"T12:00:00").toLocaleDateString("es-ES",{day:"numeric",month:"long"}):"";
+const con=p=>{const c=p.contacto||{},e=ec(p);return e==="falta"?"Sin escribir."+(c.nota?" "+c.nota:""):`Escrito${c.via?" por "+c.via:""}${c.fecha?" el "+dia(c.fecha):""}. ${e==="responde"?"Ha contestado.":"Esperando respuesta."}${c.nota?" "+c.nota:""}`};
+const linea=p=>`${p.calle} (${p.barrio})\n${eur(p.precio)}/mes, ${eur(p.precio/3)} cada uno · ${p.m2} m² · ${p.mueblesTxt} · nota ${es(p.n.t)} · ${CON[ec(p)][0].toLowerCase()}\n${p.url}`;
+const vista=()=>[...D.pisos].sort((x,y)=>{const n=y.n.t-x.n.t||x.precio-y.precio,k=Object.keys(CON);return ord==="nota"?n:ord==="con"?k.indexOf(ec(x))-k.indexOf(ec(y))||n:x[ord]-y[ord]});
 function lista(){
   const op=new Set([...document.querySelectorAll("#list details[open]")].map(x=>x.id));
-  $("list").innerHTML=vista().map(p=>`<details id="p-${esc(p.id)}"${op.has("p-"+p.id)?" open":""}><summary><span class="n" title="Nota sobre 10">${es(p.n.t)}</span><span class="c"><b>${esc(p.calle)}${p.alta===D.fecha&&D.fecha!=="2026-12-23"?' <em>nuevo</em>':""}</b><span>${esc(p.barrio)} · ${esc(p.m2)} m² · ${esc(p.mueblesTxt)}${p.m30?"":" · fuera de la M-30"}</span></span><span class="e"><b>${eur(p.precio/3)}</b><span>${eur(p.precio)} total</span></span></summary>
-  <div class="d"><div class="g" tabindex="0" aria-label="Fotos"></div><p>${esc(p.pro)}</p><p class="o">${esc(p.contra)}</p><p class="m">${esc(p.planta)} · a ${es(p.km)} km de Sol · ${esc(p.fianza)}${p.entrada?" · "+esc(p.entrada):""}</p><p class="m">Nota: precio ${es(p.n.a)} + cercanía ${es(p.n.b)} + tamaño ${es(p.n.c)} + estado ${es(p.n.d)}</p>
+  $("list").innerHTML=vista().map(p=>`<details id="p-${esc(p.id)}"${op.has("p-"+p.id)?" open":""}><summary><span class="n" title="Nota sobre 10">${es(p.n.t)}</span><span class="c"><b>${esc(p.calle)}${p.alta===D.fecha&&D.fecha!=="2026-12-23"?' <em>nuevo</em>':""}</b><span>${esc(p.barrio)} · ${esc(p.m2)} m² · ${esc(p.mueblesTxt)}${p.m30?"":" · fuera de la M-30"}</span><span class="k ${CON[ec(p)][1]}">${CON[ec(p)][0]}</span></span><span class="e"><b>${eur(p.precio/3)}</b><span>${eur(p.precio)} total</span></span></summary>
+  <div class="d"><div class="g" tabindex="0" aria-label="Fotos"></div><p>${esc(p.pro)}</p><p class="o">${esc(p.contra)}</p><p><b>Contacto.</b> ${esc(con(p))}</p><p class="m">${esc(p.planta)} · a ${es(p.km)} km de Sol · ${esc(p.fianza)}${p.entrada?" · "+esc(p.entrada):""}</p><p class="m">Nota: precio ${es(p.n.a)} + cercanía ${es(p.n.b)} + tamaño ${es(p.n.c)} + estado ${es(p.n.d)}</p>
   <div class="a"><a href="${esc(url(p.url))}" target="_blank" rel="noopener">Ver anuncio</a><button data-c="${esc(p.id)}">Copiar</button></div></div></details>`).join("");
   document.querySelectorAll("#list details[open]").forEach(fotos);
   document.querySelectorAll("[data-o]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.o===ord));
@@ -103,6 +110,7 @@ document.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)r
   else if(b.id==="copyAll")copy(`Pisos en Madrid (${D.actualizado})\n\n`+vista().map((p,i)=>`${i+1}. ${linea(p)}`).join("\n\n"))});
 fetch("pisos.json",{cache:"no-store"}).then(r=>r.json()).then(j=>{D=j;D.pisos.forEach(p=>p.n=nota(p));
   $("sub").textContent=`${D.pisos.length} disponibles · 3 habitaciones · precio por persona · ${D.actualizado}`;
+  {const q=e=>D.pisos.filter(p=>ec(p)===e).length,a=q("responde"),t=a+q("escrito");$("con").textContent=t?`Escritos ${t} de ${D.pisos.length} · ${a===1?"ha contestado 1":`han contestado ${a}`}`:""}
   $("out").innerHTML=D.fuera.map(f=>`<li>${esc(f.calle)}. <span>${esc(f.motivo)}</span></li>`).join("");lista()
 }).catch(()=>{$("sub").textContent="No se ha podido cargar la lista. Recarga la página."});
 }
